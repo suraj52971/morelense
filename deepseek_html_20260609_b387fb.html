@@ -1,0 +1,1720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Lens & Sign Convention Simulator</title>
+    <style>
+        :root {
+            --bg: #1a1d23;
+            --panel-bg: #21252b;
+            --text: #e0e0e0;
+            --text-secondary: #a0a0b0;
+            --accent: #4da6ff;
+            --accent-glow: #6db9ff;
+            --convex-color: #ff6b6b;
+            --concave-color: #4ecdc4;
+            --ray-parallel: #ff9f43;
+            --ray-central: #54a0ff;
+            --ray-focal: #5f27cd;
+            --ray-focal-light: #8b6ce0;
+            --gold: #ffd700;
+            --danger: #ff4757;
+            --success: #2ed573;
+            --slider-track: #3a3f4b;
+            --border: #3a3f4b;
+            --card-bg: #282c34;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: var(--bg);
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            color: var(--text);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            user-select: none;
+            -webkit-user-select: none;
+            overflow-x: hidden;
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 1200px;
+            padding: 12px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        /* Header */
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .header h1 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #ff9f43, #ff6b6b);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: -0.3px;
+        }
+        .header .badge {
+            font-size: 0.7rem;
+            background: var(--card-bg);
+            padding: 4px 10px;
+            border-radius: 20px;
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+        }
+
+        /* Control Panel */
+        .control-panel {
+            background: var(--panel-bg);
+            border-radius: 14px;
+            padding: 14px 18px;
+            border: 1px solid var(--border);
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+            gap: 10px 16px;
+            align-items: end;
+        }
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            min-width: 130px;
+        }
+        .control-group label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            color: var(--text-secondary);
+            font-weight: 600;
+        }
+        .control-group select,
+        .control-group input[type="range"] {
+            background: var(--slider-track);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 7px 10px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            font-family: inherit;
+            transition: border-color 0.2s;
+        }
+        .control-group select:hover,
+        .control-group input[type="range"]:hover {
+            border-color: var(--accent);
+        }
+        .control-group select:focus,
+        .control-group input:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(77, 166, 255, 0.15);
+        }
+        .range-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .range-row input[type="range"] {
+            flex: 1;
+        }
+        .range-value {
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: var(--accent);
+            min-width: 52px;
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+            font-family: 'SF Mono', 'Cascadia Code', 'Consolas', monospace;
+        }
+        .checkbox-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            align-items: center;
+        }
+        .checkbox-group label {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 0.75rem;
+            cursor: pointer;
+            color: var(--text);
+            text-transform: none;
+            letter-spacing: 0;
+            font-weight: 400;
+        }
+        .checkbox-group input[type="checkbox"] {
+            accent-color: var(--accent);
+            width: 15px;
+            height: 15px;
+            cursor: pointer;
+        }
+        .btn {
+            padding: 8px 16px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--card-bg);
+            color: var(--text);
+            cursor: pointer;
+            font-size: 0.8rem;
+            font-weight: 600;
+            transition: all 0.2s;
+            white-space: nowrap;
+            font-family: inherit;
+            letter-spacing: 0.3px;
+        }
+        .btn:hover {
+            border-color: var(--accent);
+            background: #2c313a;
+            box-shadow: 0 0 12px rgba(77, 166, 255, 0.15);
+        }
+        .btn.active {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #fff;
+        }
+
+        /* Canvas */
+        .canvas-wrapper {
+            position: relative;
+            background: #fafaf8;
+            border-radius: 14px;
+            border: 2px solid #d0d0d0;
+            overflow: hidden;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            cursor: default;
+            aspect-ratio: 2 / 1;
+            min-height: 380px;
+        }
+        .canvas-wrapper.dark-bench {
+            background: #f5f3ef;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .canvas-label {
+            position: absolute;
+            font-size: 0.7rem;
+            pointer-events: none;
+            font-weight: 600;
+            color: #555;
+            letter-spacing: 0.4px;
+            text-transform: uppercase;
+        }
+
+        /* Info Panel */
+        .info-panel {
+            background: var(--panel-bg);
+            border-radius: 14px;
+            padding: 14px 18px;
+            border: 1px solid var(--border);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            align-items: center;
+            font-size: 0.82rem;
+        }
+        .info-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .info-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+        .info-dot.real {
+            background: #2ed573;
+            box-shadow: 0 0 8px #2ed573;
+        }
+        .info-dot.virtual {
+            background: #ff6b6b;
+            box-shadow: 0 0 8px #ff6b6b;
+        }
+        .info-value {
+            font-weight: 700;
+            color: var(--accent);
+            font-family: 'SF Mono', 'Cascadia Code', 'Consolas', monospace;
+            font-size: 0.85rem;
+        }
+        .info-separator {
+            width: 1px;
+            height: 20px;
+            background: var(--border);
+            margin: 0 4px;
+        }
+
+        /* Sign Convention Bar */
+        .sign-bar {
+            background: var(--panel-bg);
+            border-radius: 10px;
+            padding: 10px 16px;
+            border: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 20px;
+            font-size: 0.75rem;
+            flex-wrap: wrap;
+            letter-spacing: 0.3px;
+        }
+        .sign-bar .neg {
+            color: #ff6b6b;
+            font-weight: 700;
+        }
+        .sign-bar .pos {
+            color: #2ed573;
+            font-weight: 700;
+        }
+        .sign-bar .arrow-line {
+            display: flex;
+            align-items: center;
+            gap: 0;
+            font-size: 0.85rem;
+            letter-spacing: 2px;
+            color: var(--text-secondary);
+        }
+        .sign-bar .lens-marker {
+            font-weight: 700;
+            color: var(--accent);
+            font-size: 0.9rem;
+            padding: 0 6px;
+        }
+
+        /* Focus tooltip overlay */
+        .focus-tooltip {
+            position: absolute;
+            pointer-events: none;
+            background: #1a1d23;
+            color: #fff;
+            padding: 8px 14px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            white-space: nowrap;
+            border: 1px solid var(--accent);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+            z-index: 10;
+            opacity: 0;
+            transition: opacity 0.3s;
+            letter-spacing: 0.3px;
+        }
+        .focus-tooltip.visible {
+            opacity: 1;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .control-panel {
+                grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+                gap: 8px 10px;
+                padding: 10px 12px;
+            }
+            .header h1 {
+                font-size: 1.2rem;
+            }
+            .canvas-wrapper {
+                aspect-ratio: 1.6 / 1;
+                min-height: 280px;
+            }
+            .info-panel {
+                gap: 8px;
+                font-size: 0.7rem;
+                padding: 10px 12px;
+            }
+        }
+        @media (max-width: 480px) {
+            .control-panel {
+                grid-template-columns: 1fr 1fr;
+                gap: 6px 8px;
+                padding: 8px;
+            }
+            .checkbox-group {
+                grid-column: 1 / -1;
+            }
+            .canvas-wrapper {
+                aspect-ratio: 1.3 / 1;
+                min-height: 220px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <div class="header">
+            <h1>🔬 Lens & Sign Convention Simulator</h1>
+            <span class="badge">Optics Lab v2.0</span>
+        </div>
+
+        <!-- Control Panel -->
+        <div class="control-panel" id="controlPanel">
+            <div class="control-group">
+                <label>Lens Type</label>
+                <select id="lensType">
+                    <option value="convex">Convex (Converging)</option>
+                    <option value="concave">Concave (Diverging)</option>
+                </select>
+            </div>
+            <div class="control-group">
+                <label>Focal Length (cm)</label>
+                <div class="range-row">
+                    <input type="range" id="focalLength" min="4" max="40" value="10" step="0.5">
+                    <span class="range-value" id="focalLengthVal">10.0</span>
+                </div>
+            </div>
+            <div class="control-group">
+                <label>Object Distance (cm)</label>
+                <div class="range-row">
+                    <input type="range" id="objectDistance" min="3" max="80" value="25" step="0.5">
+                    <span class="range-value" id="objectDistanceVal">25.0</span>
+                </div>
+            </div>
+            <div class="control-group">
+                <label>Light Source</label>
+                <select id="lightSource">
+                    <option value="point">Point Source (Arrow)</option>
+                    <option value="parallel">Parallel Beam</option>
+                    <option value="laser">Single Laser Ray</option>
+                </select>
+            </div>
+            <div class="control-group checkbox-group" style="grid-column: 1 / -1;">
+                <label><input type="checkbox" id="showExtensions" checked> Show Extensions</label>
+                <label><input type="checkbox" id="showRays" checked> Show Principal Rays</label>
+                <label><input type="checkbox" id="showFocus" checked> Show Focus Points</label>
+                <label><input type="checkbox" id="animatePhotons" checked> Animate Photons</label>
+                <label><input type="checkbox" id="show2F" checked> Show 2F Points</label>
+                <button class="btn" id="resetBtn" title="Reset to default">↺ Reset</button>
+                <button class="btn" id="stepBtn" title="Step through explanation">📖 Explain</button>
+            </div>
+        </div>
+
+        <!-- Canvas -->
+        <div class="canvas-wrapper dark-bench" id="canvasWrapper">
+            <canvas id="mainCanvas"></canvas>
+            <div class="focus-tooltip" id="focusTooltip"></div>
+        </div>
+
+        <!-- Sign Convention Bar -->
+        <div class="sign-bar" id="signBar">
+            <span class="neg">(−) Negative</span>
+            <span class="arrow-line">◄━━━━━━━━━━━━━━━</span>
+            <span class="lens-marker">⟐ LENS</span>
+            <span class="arrow-line">━━━━━━━━━━━━━━━►</span>
+            <span class="pos">(+) Positive</span>
+            <span style="color:var(--text-secondary);font-size:0.7rem;margin-left:8px;">Cartesian Convention</span>
+        </div>
+
+        <!-- Info Panel -->
+        <div class="info-panel" id="infoPanel">
+            <div class="info-item"><span>Focus Type:</span> <span class="info-value" id="focusType">Real</span></div>
+            <span class="info-separator"></span>
+            <div class="info-item"><span>f =</span> <span class="info-value" id="fDisplay">+10.0 cm</span></div>
+            <span class="info-separator"></span>
+            <div class="info-item"><span>u =</span> <span class="info-value" id="uDisplay">−25.0 cm</span></div>
+            <span class="info-separator"></span>
+            <div class="info-item"><span>v =</span> <span class="info-value" id="vDisplay">+16.7 cm</span></div>
+            <span class="info-separator"></span>
+            <div class="info-item"><span>Image:</span> <span class="info-value" id="imageType">Real, Inverted</span></div>
+            <span class="info-separator"></span>
+            <div class="info-item"><span>Magnification:</span> <span class="info-value" id="magnification">−0.67×</span></div>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            // ─────────────────────────────────────
+            // DOM ELEMENTS
+            // ─────────────────────────────────────
+            const canvas = document.getElementById('mainCanvas');
+            const ctx = canvas.getContext('2d');
+            const wrapper = document.getElementById('canvasWrapper');
+            const tooltip = document.getElementById('focusTooltip');
+
+            const lensTypeSelect = document.getElementById('lensType');
+            const focalLengthSlider = document.getElementById('focalLength');
+            const objectDistanceSlider = document.getElementById('objectDistance');
+            const lightSourceSelect = document.getElementById('lightSource');
+            const showExtensionsCheck = document.getElementById('showExtensions');
+            const showRaysCheck = document.getElementById('showRays');
+            const showFocusCheck = document.getElementById('showFocus');
+            const animatePhotonsCheck = document.getElementById('animatePhotons');
+            const show2FCheck = document.getElementById('show2F');
+            const resetBtn = document.getElementById('resetBtn');
+            const stepBtn = document.getElementById('stepBtn');
+
+            const focalLengthValEl = document.getElementById('focalLengthVal');
+            const objectDistanceValEl = document.getElementById('objectDistanceVal');
+            const focusTypeEl = document.getElementById('focusType');
+            const fDisplayEl = document.getElementById('fDisplay');
+            const uDisplayEl = document.getElementById('uDisplay');
+            const vDisplayEl = document.getElementById('vDisplay');
+            const imageTypeEl = document.getElementById('imageType');
+            const magnificationEl = document.getElementById('magnification');
+
+            // ─────────────────────────────────────
+            // STATE
+            // ─────────────────────────────────────
+            const state = {
+                lensType: 'convex', // 'convex' | 'concave'
+                focalLengthCm: 10, // absolute value in cm (sign applied based on type)
+                objectDistanceCm: 25, // absolute distance from lens (object on left)
+                lightSource: 'point', // 'point' | 'parallel' | 'laser'
+                showExtensions: true,
+                showRays: true,
+                showFocus: true,
+                animatePhotons: true,
+                show2F: true,
+                // Computed
+                f: 10, // signed focal length
+                u: -25, // signed object distance (Cartesian: negative on left)
+                v: 0, // signed image distance
+                m: 0, // magnification
+                imageReal: true,
+                imageInverted: true,
+                imageX: 0,
+                imageHeight: 0,
+                // Animation
+                time: 0,
+                photons: [],
+                lensMorph: 1, // 1 = convex, -1 = concave (for interpolation)
+                targetLensMorph: 1,
+                // Explanation step
+                explanationStep: -1, // -1 = off
+                explanationTimer: 0,
+                hoveredFocus: null, // 'F' | 'Fprime' | null
+                mouseX: 0,
+                mouseY: 0,
+            };
+
+            // Canvas dynamic sizing
+            let canvasWidth, canvasHeight, scale; // px per cm
+            let lensX, axisY, objectHeightPx;
+            const OBJECT_HEIGHT_CM = 4;
+
+            function resizeCanvas() {
+                const rect = wrapper.getBoundingClientRect();
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                canvasWidth = rect.width;
+                canvasHeight = rect.height;
+                canvas.width = canvasWidth * dpr;
+                canvas.height = canvasHeight * dpr;
+                canvas.style.width = canvasWidth + 'px';
+                canvas.style.height = canvasHeight + 'px';
+                ctx.setTransform(1, 0, 0, 1, 0, 0);
+                ctx.scale(dpr, dpr);
+                // Recalculate layout
+                lensX = canvasWidth * 0.5;
+                axisY = canvasHeight * 0.55;
+                scale = Math.min(canvasWidth / 100, canvasHeight / 45); // dynamic scale
+                scale = Math.max(4, Math.min(10, scale)); // clamp between 4-10 px/cm
+                objectHeightPx = OBJECT_HEIGHT_CM * scale;
+            }
+
+            function getSignedF() {
+                return state.lensType === 'convex' ? Math.abs(state.focalLengthCm) : -Math.abs(state
+                    .focalLengthCm);
+            }
+
+            function getSignedU() {
+                return -Math.abs(state.objectDistanceCm); // Cartesian: object on left = negative
+            }
+
+            function computeImage() {
+                const f = getSignedF();
+                const u = getSignedU();
+                state.f = f;
+                state.u = u;
+
+                // Lens formula: 1/f = 1/v - 1/u → 1/v = 1/f + 1/u
+                if (Math.abs(u) < 0.001 || Math.abs(f) < 0.001) {
+                    state.v = Infinity;
+                    state.m = Infinity;
+                    state.imageReal = false;
+                    state.imageInverted = false;
+                    state.imageX = lensX;
+                    state.imageHeight = 0;
+                    return;
+                }
+
+                const v = 1 / (1 / f + 1 / u);
+                state.v = v;
+                state.m = v / u;
+                state.imageReal = v > 0;
+                state.imageInverted = state.m < 0;
+                state.imageX = lensX + v * scale;
+                state.imageHeight = Math.abs(state.m) * objectHeightPx;
+                // Clamp image height for display
+                if (state.imageHeight > canvasHeight * 0.8) state.imageHeight = canvasHeight * 0.8;
+                if (Math.abs(state.m) > 50) state.imageHeight = Math.min(state.imageHeight, canvasHeight * 0.7);
+            }
+
+            function updateStateFromUI() {
+                state.lensType = lensTypeSelect.value;
+                state.focalLengthCm = parseFloat(focalLengthSlider.value);
+                state.objectDistanceCm = parseFloat(objectDistanceSlider.value);
+                state.lightSource = lightSourceSelect.value;
+                state.showExtensions = showExtensionsCheck.checked;
+                state.showRays = showRaysCheck.checked;
+                state.showFocus = showFocusCheck.checked;
+                state.animatePhotons = animatePhotonsCheck.checked;
+                state.show2F = show2FCheck.checked;
+                state.targetLensMorph = state.lensType === 'convex' ? 1 : -1;
+                computeImage();
+                updateInfoPanel();
+                updateSliders();
+            }
+
+            function updateSliders() {
+                focalLengthValEl.textContent = state.focalLengthCm.toFixed(1);
+                objectDistanceValEl.textContent = state.objectDistanceCm.toFixed(1);
+            }
+
+            function updateInfoPanel() {
+                const f = state.f;
+                const u = state.u;
+                const v = state.v;
+                const m = state.m;
+
+                fDisplayEl.textContent = (f >= 0 ? '+' : '') + f.toFixed(1) + ' cm';
+                uDisplayEl.textContent = (u >= 0 ? '+' : '') + u.toFixed(1) + ' cm';
+                if (Math.abs(v) > 9999 || !isFinite(v)) {
+                    vDisplayEl.textContent = '∞';
+                } else {
+                    vDisplayEl.textContent = (v >= 0 ? '+' : '') + v.toFixed(1) + ' cm';
+                }
+
+                if (state.lensType === 'convex') {
+                    focusTypeEl.textContent = 'Real';
+                    focusTypeEl.style.color = '#2ed573';
+                } else {
+                    focusTypeEl.textContent = 'Virtual';
+                    focusTypeEl.style.color = '#ff6b6b';
+                }
+
+                if (!isFinite(v) || Math.abs(v) > 9999) {
+                    imageTypeEl.textContent = 'At Infinity';
+                    magnificationEl.textContent = '∞';
+                } else if (state.imageReal) {
+                    imageTypeEl.textContent = state.imageInverted ? 'Real, Inverted' : 'Real, Upright';
+                    magnificationEl.textContent = (m >= 0 ? '+' : '') + m.toFixed(2) + '×';
+                } else {
+                    imageTypeEl.textContent = state.imageInverted ? 'Virtual, Inverted' : 'Virtual, Upright';
+                    magnificationEl.textContent = (m >= 0 ? '+' : '') + m.toFixed(2) + '×';
+                }
+            }
+
+            // ─────────────────────────────────────
+            // PHOTON PARTICLE SYSTEM
+            // ─────────────────────────────────────
+            function spawnPhotons() {
+                state.photons = [];
+                if (!state.showRays && !state.animatePhotons) return;
+
+                const rayTypes = ['parallel', 'central', 'focal'];
+                const photonsPerRay = 5;
+                const speeds = { parallel: 0.12, central: 0.10, focal: 0.11 };
+
+                rayTypes.forEach((rayType) => {
+                    for (let i = 0; i < photonsPerRay; i++) {
+                        state.photons.push({
+                            rayType: rayType,
+                            t: i / photonsPerRay + Math.random() * 0.04,
+                            speed: speeds[rayType] * (0.85 + Math.random() * 0.3),
+                            size: 2.2 + Math.random() * 1.8,
+                            alpha: 0.7 + Math.random() * 0.3,
+                        });
+                    }
+                });
+            }
+
+            function updatePhotons(dt) {
+                if (!state.animatePhotons) return;
+                const cycleTime = 3.5; // seconds for full cycle
+                state.photons.forEach(p => {
+                    p.t += p.speed * dt / cycleTime;
+                    if (p.t > 1.05) p.t -= 1.05;
+                    if (p.t < 0) p.t += 1.05;
+                });
+            }
+
+            // ─────────────────────────────────────
+            // RAY GEOMETRY HELPERS
+            // ─────────────────────────────────────
+            function getObjectTip() {
+                return { x: lensX - Math.abs(state.u) * scale, y: axisY - objectHeightPx };
+            }
+
+            function getObjectBase() {
+                return { x: lensX - Math.abs(state.u) * scale, y: axisY };
+            }
+
+            function getImageTip() {
+                if (!isFinite(state.v) || Math.abs(state.v) > 9999) return null;
+                const imgX = state.imageX;
+                const imgY = state.imageReal ? axisY + state.imageHeight : axisY - state.imageHeight;
+                return { x: imgX, y: imgY };
+            }
+
+            function getImageBase() {
+                if (!isFinite(state.v) || Math.abs(state.v) > 9999) return null;
+                return { x: state.imageX, y: axisY };
+            }
+
+            function getFocusF() {
+                // First focal point (on the object side for convex, but in Cartesian it's at x = lensX - f*scale)
+                // Actually: For convex, F is at +f on the right. But the focus on the object side...
+                // Standard: F (first focal point) is on the left for convex at distance f left of lens.
+                // F' (second focal point) is on the right at distance f right of lens.
+                // For concave: F is virtual on the right, F' is virtual on the left.
+                // Let's define: F_left = lensX - |f|*scale * sign
+                // For convex (f>0): F is at lensX - f*scale (left side), F' is at lensX + f*scale (right side)
+                // For concave (f<0): F is virtual at lensX + |f|*scale (right side), F' is virtual at lensX - |f|*scale (left)
+                const f = state.f;
+                if (state.lensType === 'convex') {
+                    return { x: lensX - Math.abs(f) * scale, y: axisY, label: 'F', side: 'left' };
+                } else {
+                    return { x: lensX + Math.abs(f) * scale, y: axisY, label: 'F', side: 'right', virtual: true };
+                }
+            }
+
+            function getFocusFprime() {
+                const f = state.f;
+                if (state.lensType === 'convex') {
+                    return { x: lensX + Math.abs(f) * scale, y: axisY, label: "F'", side: 'right' };
+                } else {
+                    return { x: lensX - Math.abs(f) * scale, y: axisY, label: "F'", side: 'left', virtual: true };
+                }
+            }
+
+            function get2FPoints() {
+                const f = state.f;
+                const absF = Math.abs(f);
+                if (state.lensType === 'convex') {
+                    return [
+                        { x: lensX - 2 * absF * scale, y: axisY, label: '2F' },
+                        { x: lensX + 2 * absF * scale, y: axisY, label: "2F'" },
+                    ];
+                } else {
+                    return [
+                        { x: lensX + 2 * absF * scale, y: axisY, label: '2F', virtual: true },
+                        { x: lensX - 2 * absF * scale, y: axisY, label: "2F'", virtual: true },
+                    ];
+                }
+            }
+
+            // Ray path calculation
+            function getRayPath(rayType) {
+                const objTip = getObjectTip();
+                const objBase = getObjectBase();
+                const f = state.f;
+                const absF = Math.abs(f);
+                const lensCenter = { x: lensX, y: axisY };
+                const focusFprime = getFocusFprime();
+                const focusF = getFocusF();
+
+                // All rays originate from the object tip
+                const startPoint = objTip;
+
+                // Ray goes from object tip toward the lens
+                // For each ray type, we compute where it hits the lens plane (x = lensX)
+                // and then where it goes after refraction
+
+                let hitLensY, exitDirection, exitPoint;
+
+                if (rayType === 'parallel') {
+                    // Parallel ray: comes in parallel to axis, hits lens at same height as object tip
+                    hitLensY = objTip.y;
+                    exitPoint = { x: lensX, y: hitLensY };
+                    // After refraction: passes through F' (convex) or appears to come from F' (concave)
+                    if (state.lensType === 'convex') {
+                        // Goes through F' on the right
+                        exitDirection = { x: focusFprime.x - lensX, y: focusFprime.y - hitLensY };
+                    } else {
+                        // Diverges as if coming from F' (which is on the left for concave)
+                        exitDirection = { x: lensX - focusFprime.x, y: hitLensY - focusFprime.y };
+                        // Actually the ray goes to the right, so:
+                        exitDirection = { x: focusFprime.x - lensX, y: hitLensY - focusFprime.y };
+                        // For concave, F' is at lensX - |f|*scale, so exitDirection.x is negative
+                        // The ray diverges upward if object is above axis
+                    }
+                } else if (rayType === 'central') {
+                    // Central ray: goes through the center of the lens undeviated
+                    hitLensY = axisY;
+                    exitPoint = { x: lensX, y: axisY };
+                    exitDirection = { x: lensX - objTip.x, y: axisY - objTip.y };
+                    // Actually from object tip through lens center
+                    const dx = lensX - objTip.x;
+                    const dy = axisY - objTip.y;
+                    hitLensY = axisY;
+                    exitPoint = { x: lensX, y: axisY };
+                    exitDirection = { x: dx, y: dy };
+                } else if (rayType === 'focal') {
+                    // Focal ray: heads toward F (first focal point), emerges parallel
+                    if (state.lensType === 'convex') {
+                        // Heads toward F on the left side
+                        const fPoint = focusF; // F is at lensX - f*scale on left
+                        const dx = fPoint.x - objTip.x;
+                        const dy = fPoint.y - objTip.y;
+                        // Where does this line hit the lens plane x = lensX?
+                        const tHit = (lensX - objTip.x) / dx;
+                        hitLensY = objTip.y + tHit * dy;
+                        exitPoint = { x: lensX, y: hitLensY };
+                        // Emerges parallel to axis
+                        exitDirection = { x: 1, y: 0 };
+                    } else {
+                        // For concave: heads toward F (which is virtual on the right side)
+                        const fPoint = focusF; // F is at lensX + |f|*scale on right (virtual)
+                        const dx = fPoint.x - objTip.x;
+                        const dy = fPoint.y - objTip.y;
+                        const tHit = (lensX - objTip.x) / dx;
+                        hitLensY = objTip.y + tHit * dy;
+                        exitPoint = { x: lensX, y: hitLensY };
+                        // Emerges parallel to axis
+                        exitDirection = { x: 1, y: 0 };
+                    }
+                }
+
+                return {
+                    startPoint,
+                    hitLensY,
+                    exitPoint: exitPoint || { x: lensX, y: hitLensY },
+                    exitDirection: exitDirection || { x: 1, y: 0 },
+                };
+            }
+
+            function getPointOnRay(rayType, t) {
+                const path = getRayPath(rayType);
+                const objTip = getObjectTip();
+                const lensPt = path.exitPoint;
+                const totalDistToLens = Math.abs(lensPt.x - objTip.x);
+
+                if (t <= 0.5) {
+                    // First half: object to lens
+                    const localT = t / 0.5;
+                    return {
+                        x: objTip.x + (lensPt.x - objTip.x) * localT,
+                        y: objTip.y + (lensPt.y - objTip.y) * localT,
+                        pastLens: false,
+                    };
+                } else {
+                    // Second half: after lens
+                    const localT = (t - 0.5) / 0.5;
+                    const dir = path.exitDirection;
+                    const len = Math.sqrt(dir.x * dir.x + dir.y * dir.y);
+                    const normDir = { x: dir.x / len, y: dir.y / len };
+                    const extendDist = Math.max(canvasWidth, canvasHeight) * 0.8;
+                    return {
+                        x: lensPt.x + normDir.x * extendDist * localT,
+                        y: lensPt.y + normDir.y * extendDist * localT,
+                        pastLens: true,
+                    };
+                }
+            }
+
+            // ─────────────────────────────────────
+            // DRAWING FUNCTIONS
+            // ─────────────────────────────────────
+            function drawPrincipalAxis() {
+                ctx.strokeStyle = '#bbb';
+                ctx.lineWidth = 1.5;
+                ctx.setLineDash([8, 4]);
+                ctx.beginPath();
+                ctx.moveTo(20, axisY);
+                ctx.lineTo(canvasWidth - 20, axisY);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                // Arrow at right end
+                ctx.fillStyle = '#999';
+                ctx.beginPath();
+                ctx.moveTo(canvasWidth - 20, axisY);
+                ctx.lineTo(canvasWidth - 32, axisY - 7);
+                ctx.lineTo(canvasWidth - 32, axisY + 7);
+                ctx.closePath();
+                ctx.fill();
+
+                // Label
+                ctx.fillStyle = '#777';
+                ctx.font = '11px "Segoe UI", sans-serif';
+                ctx.fillText('Principal Axis', canvasWidth - 140, axisY - 14);
+            }
+
+            function drawLens() {
+                const morph = state.lensMorph;
+                const lensHalfHeight = Math.min(objectHeightPx * 1.8, canvasHeight * 0.32);
+                const lensHalfWidth = 14;
+
+                // Interpolate curvature
+                const bulgeAmount = morph * lensHalfWidth * 1.6; // positive = convex bulge, negative = concave
+
+                ctx.save();
+                ctx.fillStyle = 'rgba(180,210,240,0.35)';
+                ctx.strokeStyle = '#5a8cb0';
+                ctx.lineWidth = 2.5;
+                ctx.shadowColor = 'rgba(100,150,200,0.4)';
+                ctx.shadowBlur = 12;
+
+                ctx.beginPath();
+                // Top center
+                ctx.moveTo(lensX, axisY - lensHalfHeight);
+                // Right curve
+                if (morph > 0) {
+                    // Convex: bulges right
+                    ctx.quadraticCurveTo(lensX + bulgeAmount + lensHalfWidth, axisY, lensX, axisY + lensHalfHeight);
+                } else {
+                    // Concave: curves inward
+                    ctx.quadraticCurveTo(lensX - Math.abs(bulgeAmount) + lensHalfWidth * 0.3, axisY, lensX, axisY +
+                        lensHalfHeight);
+                }
+                // Bottom back to top via left curve
+                if (morph > 0) {
+                    ctx.quadraticCurveTo(lensX - bulgeAmount - lensHalfWidth, axisY, lensX, axisY - lensHalfHeight);
+                } else {
+                    ctx.quadraticCurveTo(lensX + Math.abs(bulgeAmount) - lensHalfWidth * 0.3, axisY, lensX, axisY -
+                        lensHalfHeight);
+                }
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                // Glint/highlight
+                ctx.fillStyle = 'rgba(255,255,255,0.3)';
+                ctx.beginPath();
+                const glintX = lensX - 3;
+                ctx.ellipse(glintX, axisY - lensHalfHeight * 0.4, lensHalfWidth * 0.5, lensHalfHeight * 0.25, -0.2, 0, Math
+                    .PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+
+                // Optical center dot
+                ctx.fillStyle = '#333';
+                ctx.beginPath();
+                ctx.arc(lensX, axisY, 4, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#fff';
+                ctx.beginPath();
+                ctx.arc(lensX, axisY, 2, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            function drawObject() {
+                const objTip = getObjectTip();
+                const objBase = getObjectBase();
+                const objX = objBase.x;
+
+                // Only draw if on canvas
+                if (objX < -50 || objX > canvasWidth + 50) return;
+
+                // Arrow shaft
+                ctx.strokeStyle = '#333';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(objBase.x, objBase.y);
+                ctx.lineTo(objTip.x, objTip.y);
+                ctx.stroke();
+
+                // Arrowhead
+                const arrowSize = 8;
+                ctx.fillStyle = '#333';
+                ctx.beginPath();
+                ctx.moveTo(objTip.x, objTip.y);
+                ctx.lineTo(objTip.x - arrowSize, objTip.y + arrowSize * 1.3);
+                ctx.lineTo(objTip.x + arrowSize, objTip.y + arrowSize * 1.3);
+                ctx.closePath();
+                ctx.fill();
+
+                // Base circle
+                ctx.fillStyle = '#555';
+                ctx.beginPath();
+                ctx.arc(objBase.x, objBase.y, 4, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Label
+                ctx.fillStyle = '#444';
+                ctx.font = 'bold 11px "Segoe UI", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('Object', objBase.x, objBase.y + 18);
+                ctx.textAlign = 'start';
+            }
+
+            function drawImage() {
+                const imgTip = getImageTip();
+                const imgBase = getImageBase();
+                if (!imgTip || !imgBase) return;
+                if (imgBase.x < -50 || imgBase.x > canvasWidth + 50) return;
+                if (!isFinite(state.v) || Math.abs(state.v) > 9999) return;
+
+                const isReal = state.imageReal;
+                const arrowSize = 7;
+
+                if (isReal) {
+                    // Solid arrow for real image
+                    ctx.strokeStyle = '#2ed573';
+                    ctx.lineWidth = 3;
+                    ctx.setLineDash([]);
+                    ctx.beginPath();
+                    ctx.moveTo(imgBase.x, imgBase.y);
+                    ctx.lineTo(imgTip.x, imgTip.y);
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#2ed573';
+                    ctx.beginPath();
+                    ctx.moveTo(imgTip.x, imgTip.y);
+                    ctx.lineTo(imgTip.x - arrowSize, imgTip.y - arrowSize * 1.3);
+                    ctx.lineTo(imgTip.x + arrowSize, imgTip.y - arrowSize * 1.3);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    ctx.fillStyle = '#2ed573';
+                    ctx.beginPath();
+                    ctx.arc(imgBase.x, imgBase.y, 4, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#1a8c3f';
+                    ctx.font = 'bold 11px "Segoe UI", sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('Image (Real)', imgBase.x, imgBase.y + 18);
+                    ctx.textAlign = 'start';
+                } else {
+                    // Dotted arrow for virtual image
+                    ctx.strokeStyle = '#ff6b6b';
+                    ctx.lineWidth = 2.5;
+                    ctx.setLineDash([5, 4]);
+                    ctx.beginPath();
+                    ctx.moveTo(imgBase.x, imgBase.y);
+                    ctx.lineTo(imgTip.x, imgTip.y);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+
+                    ctx.fillStyle = '#ff6b6b';
+                    ctx.globalAlpha = 0.7;
+                    ctx.beginPath();
+                    ctx.moveTo(imgTip.x, imgTip.y);
+                    ctx.lineTo(imgTip.x - arrowSize, imgTip.y - arrowSize * 1.3);
+                    ctx.lineTo(imgTip.x + arrowSize, imgTip.y - arrowSize * 1.3);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.globalAlpha = 1;
+
+                    ctx.fillStyle = '#ff6b6b';
+                    ctx.globalAlpha = 0.7;
+                    ctx.beginPath();
+                    ctx.arc(imgBase.x, imgBase.y, 4, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.globalAlpha = 1;
+
+                    ctx.fillStyle = '#c0392b';
+                    ctx.font = 'bold 11px "Segoe UI", sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('Image (Virtual)', imgBase.x, imgBase.y + 18);
+                    ctx.textAlign = 'start';
+                }
+            }
+
+            function drawFocusPoints() {
+                if (!state.showFocus) return;
+                const fPrime = getFocusFprime();
+                const f = getFocusF();
+                const points = [fPrime, f];
+
+                points.forEach(pt => {
+                    if (pt.x < 10 || pt.x > canvasWidth - 10) return;
+                    const isVirtual = pt.virtual || false;
+                    const isHovered = state.hoveredFocus === pt.label;
+
+                    // Glow
+                    const glowRadius = isHovered ? 16 : 10;
+                    const glowGrad = ctx.createRadialGradient(pt.x, pt.y, 2, pt.x, pt.y, glowRadius);
+                    if (isVirtual) {
+                        glowGrad.addColorStop(0, 'rgba(255,107,107,0.9)');
+                        glowGrad.addColorStop(0.5, 'rgba(255,107,107,0.3)');
+                        glowGrad.addColorStop(1, 'rgba(255,107,107,0)');
+                    } else {
+                        glowGrad.addColorStop(0, 'rgba(46,213,115,0.9)');
+                        glowGrad.addColorStop(0.5, 'rgba(46,213,115,0.3)');
+                        glowGrad.addColorStop(1, 'rgba(46,213,115,0)');
+                    }
+                    ctx.fillStyle = glowGrad;
+                    ctx.beginPath();
+                    ctx.arc(pt.x, pt.y, glowRadius, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Core dot
+                    if (isVirtual) {
+                        ctx.fillStyle = '#ff6b6b';
+                        ctx.strokeStyle = '#ff4444';
+                        ctx.setLineDash([3, 2]);
+                    } else {
+                        ctx.fillStyle = '#2ed573';
+                        ctx.strokeStyle = '#1a8c3f';
+                        ctx.setLineDash([]);
+                    }
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(pt.x, pt.y, isHovered ? 7 : 5, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+
+                    // Label
+                    ctx.fillStyle = isVirtual ? '#c0392b' : '#1a6b35';
+                    ctx.font = 'bold 12px "Segoe UI", sans-serif';
+                    ctx.textAlign = 'center';
+                    const labelY = pt.y + (isHovered ? -16 : -12);
+                    ctx.fillText(pt.label + (isVirtual ? ' (virtual)' : ' (real)'), pt.x, labelY);
+                    ctx.textAlign = 'start';
+                });
+
+                // 2F points
+                if (state.show2F) {
+                    const twoFPoints = get2FPoints();
+                    twoFPoints.forEach(pt => {
+                        if (pt.x < 10 || pt.x > canvasWidth - 10) return;
+                        ctx.fillStyle = pt.virtual ? '#e0a0a0' : '#a0d0b0';
+                        ctx.beginPath();
+                        ctx.arc(pt.x, pt.y, 3.5, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.fillStyle = '#666';
+                        ctx.font = '10px "Segoe UI", sans-serif';
+                        ctx.textAlign = 'center';
+                        ctx.fillText(pt.label, pt.x, pt.y - 10);
+                        ctx.textAlign = 'start';
+                    });
+                }
+            }
+
+            function drawRays() {
+                if (!state.showRays) return;
+                const rayTypes = ['parallel', 'central', 'focal'];
+                const rayColors = {
+                    parallel: '#ff9f43',
+                    central: '#54a0ff',
+                    focal: '#8b6ce0',
+                };
+                const rayNames = {
+                    parallel: 'Parallel Ray',
+                    central: 'Central Ray',
+                    focal: 'Focal Ray',
+                };
+
+                rayTypes.forEach(rayType => {
+                    const path = getRayPath(rayType);
+                    const objTip = getObjectTip();
+                    const lensPt = path.exitPoint;
+                    const color = rayColors[rayType];
+
+                    // Incoming segment (solid)
+                    ctx.strokeStyle = color;
+                    ctx.lineWidth = 2.2;
+                    ctx.setLineDash([]);
+                    ctx.globalAlpha = 0.8;
+                    ctx.beginPath();
+                    ctx.moveTo(objTip.x, objTip.y);
+                    ctx.lineTo(lensPt.x, lensPt.y);
+                    ctx.stroke();
+
+                    // Outgoing segment (solid for actual rays)
+                    const dir = path.exitDirection;
+                    const len = Math.sqrt(dir.x * dir.x + dir.y * dir.y);
+                    const normDir = { x: dir.x / len, y: dir.y / len };
+                    const extendDist = Math.max(canvasWidth, canvasHeight) * 0.9;
+                    const endX = lensPt.x + normDir.x * extendDist;
+                    const endY = lensPt.y + normDir.y * extendDist;
+
+                    ctx.beginPath();
+                    ctx.moveTo(lensPt.x, lensPt.y);
+                    ctx.lineTo(endX, endY);
+                    ctx.stroke();
+                    ctx.globalAlpha = 1;
+
+                    // Backward extensions for virtual focus (concave lens)
+                    if (state.showExtensions && state.lensType === 'concave') {
+                        if (rayType === 'parallel' || rayType === 'focal') {
+                            // Extend backward from lens toward the virtual focus
+                            const backExtend = extendDist * 0.5;
+                            const backX = lensPt.x - normDir.x * backExtend;
+                            const backY = lensPt.y - normDir.y * backExtend;
+                            ctx.strokeStyle = color;
+                            ctx.lineWidth = 1.5;
+                            ctx.setLineDash([4, 5]);
+                            ctx.globalAlpha = 0.5;
+                            ctx.beginPath();
+                            ctx.moveTo(lensPt.x, lensPt.y);
+                            ctx.lineTo(backX, backY);
+                            ctx.stroke();
+                            ctx.setLineDash([]);
+                            ctx.globalAlpha = 1;
+                        }
+                    }
+
+                    // For convex with virtual image (object inside F), show backward extensions
+                    if (state.showExtensions && state.lensType === 'convex' && !state.imageReal && !isFinite(state
+                            .v) === false && state.v < 0) {
+                        if (rayType === 'parallel' || rayType === 'focal') {
+                            const backExtend = extendDist * 0.4;
+                            const backX = lensPt.x - normDir.x * backExtend;
+                            const backY = lensPt.y - normDir.y * backExtend;
+                            ctx.strokeStyle = color;
+                            ctx.lineWidth = 1.5;
+                            ctx.setLineDash([4, 5]);
+                            ctx.globalAlpha = 0.5;
+                            ctx.beginPath();
+                            ctx.moveTo(lensPt.x, lensPt.y);
+                            ctx.lineTo(backX, backY);
+                            ctx.stroke();
+                            ctx.setLineDash([]);
+                            ctx.globalAlpha = 1;
+                        }
+                    }
+                });
+            }
+
+            function drawPhotons() {
+                if (!state.animatePhotons || !state.showRays) return;
+                const rayColors = {
+                    parallel: 'rgba(255,159,67,',
+                    central: 'rgba(84,160,255,',
+                    focal: 'rgba(139,108,224,',
+                };
+
+                state.photons.forEach(p => {
+                    const pt = getPointOnRay(p.rayType, p.t);
+                    if (pt.x < -20 || pt.x > canvasWidth + 20 || pt.y < -20 || pt.y > canvasHeight + 20) return;
+
+                    const colorBase = rayColors[p.rayType];
+                    // Glow
+                    const glowGrad = ctx.createRadialGradient(pt.x, pt.y, 0, pt.x, pt.y, p.size * 3);
+                    glowGrad.addColorStop(0, colorBase + '1)');
+                    glowGrad.addColorStop(0.3, colorBase + '0.7)');
+                    glowGrad.addColorStop(1, colorBase + '0)');
+                    ctx.fillStyle = glowGrad;
+                    ctx.beginPath();
+                    ctx.arc(pt.x, pt.y, p.size * 3, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Core
+                    ctx.fillStyle = colorBase + '1)';
+                    ctx.beginPath();
+                    ctx.arc(pt.x, pt.y, p.size, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Bright center
+                    ctx.fillStyle = '#fff';
+                    ctx.beginPath();
+                    ctx.arc(pt.x, pt.y, p.size * 0.4, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+            }
+
+            function drawParallelBeam() {
+                if (state.lightSource !== 'parallel') return;
+                const objTip = getObjectTip();
+                const beamWidth = objectHeightPx * 1.5;
+                const numRays = 7;
+
+                for (let i = 0; i < numRays; i++) {
+                    const yOff = -beamWidth + (beamWidth * 2 * i) / (numRays - 1);
+                    const y = objTip.y + yOff + objectHeightPx / 2;
+                    const startX = objTip.x - 30;
+
+                    ctx.strokeStyle = 'rgba(255,180,80,0.6)';
+                    ctx.lineWidth = 1.2;
+                    ctx.setLineDash([]);
+                    ctx.beginPath();
+                    ctx.moveTo(startX, y);
+                    ctx.lineTo(lensX, y);
+                    ctx.stroke();
+
+                    // Arrow markers
+                    const arrowX = startX + (lensX - startX) * 0.5;
+                    ctx.fillStyle = 'rgba(255,180,80,0.7)';
+                    ctx.beginPath();
+                    ctx.moveTo(arrowX, y);
+                    ctx.lineTo(arrowX - 6, y - 3);
+                    ctx.lineTo(arrowX - 6, y + 3);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    // After lens
+                    const fPrime = getFocusFprime();
+                    if (state.lensType === 'convex') {
+                        const dx = fPrime.x - lensX;
+                        const dy = fPrime.y - y;
+                        const len = Math.sqrt(dx * dx + dy * dy);
+                        const extX = lensX + (dx / len) * canvasWidth;
+                        const extY = y + (dy / len) * canvasWidth;
+                        ctx.beginPath();
+                        ctx.moveTo(lensX, y);
+                        ctx.lineTo(extX, extY);
+                        ctx.stroke();
+                    } else {
+                        const fP = getFocusFprime();
+                        const dx = lensX - fP.x;
+                        const dy = y - fP.y;
+                        const len = Math.sqrt(dx * dx + dy * dy);
+                        const extX = lensX + (dx / len) * canvasWidth * 0.7;
+                        const extY = y + (dy / len) * canvasWidth * 0.7;
+                        ctx.beginPath();
+                        ctx.moveTo(lensX, y);
+                        ctx.lineTo(extX, extY);
+                        ctx.stroke();
+                    }
+                }
+            }
+
+            function drawLaserRay() {
+                if (state.lightSource !== 'laser') return;
+                const objTip = getObjectTip();
+                const y = objTip.y + objectHeightPx / 2;
+                const startX = objTip.x - 40;
+
+                // Glow line
+                const glowGrad = ctx.createLinearGradient(startX, y, lensX, y);
+                glowGrad.addColorStop(0, 'rgba(255,50,50,0.1)');
+                glowGrad.addColorStop(0.5, 'rgba(255,50,50,0.9)');
+                glowGrad.addColorStop(1, 'rgba(255,50,50,0.3)');
+                ctx.strokeStyle = glowGrad;
+                ctx.lineWidth = 5;
+                ctx.setLineDash([]);
+                ctx.beginPath();
+                ctx.moveTo(startX, y);
+                ctx.lineTo(lensX, y);
+                ctx.stroke();
+
+                // Core
+                ctx.strokeStyle = '#ff2020';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(startX, y);
+                ctx.lineTo(lensX, y);
+                ctx.stroke();
+
+                // Bright center
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 0.8;
+                ctx.beginPath();
+                ctx.moveTo(startX, y);
+                ctx.lineTo(lensX, y);
+                ctx.stroke();
+
+                // After lens - converge to focus for convex
+                const fPrime = getFocusFprime();
+                if (state.lensType === 'convex') {
+                    const dx = fPrime.x - lensX;
+                    const dy = fPrime.y - y;
+                    const len = Math.sqrt(dx * dx + dy * dy);
+                    const extX = lensX + (dx / len) * canvasWidth * 0.7;
+                    const extY = y + (dy / len) * canvasWidth * 0.7;
+                    ctx.strokeStyle = '#ff4040';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(lensX, y);
+                    ctx.lineTo(extX, extY);
+                    ctx.stroke();
+                }
+            }
+
+            function drawLensLabels() {
+                ctx.fillStyle = '#555';
+                ctx.font = 'bold 12px "Segoe UI", sans-serif';
+                ctx.textAlign = 'center';
+                const lensLabel = state.lensType === 'convex' ? 'Convex Lens' : 'Concave Lens';
+                ctx.fillText(lensLabel, lensX, axisY - objectHeightPx * 1.9 - 10);
+                ctx.textAlign = 'start';
+
+                // Optical center label
+                ctx.fillStyle = '#777';
+                ctx.font = '10px "Segoe UI", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('O', lensX, axisY + 16);
+                ctx.textAlign = 'start';
+            }
+
+            function drawMeasurementMarkers() {
+                const u = Math.abs(state.u);
+                const v = Math.abs(state.v);
+                const f = Math.abs(state.f);
+
+                // u marker
+                const objX = lensX - u * scale;
+                if (objX > 15 && objX < canvasWidth - 15) {
+                    ctx.strokeStyle = '#aaa';
+                    ctx.lineWidth = 1;
+                    ctx.setLineDash([3, 3]);
+                    ctx.beginPath();
+                    ctx.moveTo(objX, axisY + 20);
+                    ctx.lineTo(lensX, axisY + 20);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                    ctx.fillStyle = '#666';
+                    ctx.font = '10px "Segoe UI", sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('u = ' + u.toFixed(1) + ' cm', (objX + lensX) / 2, axisY + 34);
+                    ctx.textAlign = 'start';
+                }
+
+                // v marker
+                if (isFinite(state.v) && Math.abs(state.v) < 9999 && state.imageReal) {
+                    const imgX = state.imageX;
+                    if (imgX > 15 && imgX < canvasWidth - 15) {
+                        ctx.strokeStyle = '#aaa';
+                        ctx.lineWidth = 1;
+                        ctx.setLineDash([3, 3]);
+                        ctx.beginPath();
+                        ctx.moveTo(lensX, axisY + 20);
+                        ctx.lineTo(imgX, axisY + 20);
+                        ctx.stroke();
+                        ctx.setLineDash([]);
+                        ctx.fillStyle = '#666';
+                        ctx.font = '10px "Segoe UI", sans-serif';
+                        ctx.textAlign = 'center';
+                        ctx.fillText('v = ' + v.toFixed(1) + ' cm', (lensX + imgX) / 2, axisY + 34);
+                        ctx.textAlign = 'start';
+                    }
+                }
+            }
+
+            function drawExplanationOverlay() {
+                if (state.explanationStep < 0) return;
+                const steps = state.lensType === 'convex' ?
+                    [
+                        { text: 'Step 1: Light rays from the object reach the convex lens.',
+                        highlight: 'object' },
+                        { text: 'Step 2: The parallel ray refracts through the focal point F\'.',
+                            highlight: 'ray-parallel' },
+                        { text: 'Step 3: The central ray passes straight through optical center O.',
+                            highlight: 'ray-central' },
+                        { text: 'Step 4: All refracted rays converge at a REAL image point.',
+                        highlight: 'image' },
+                        { text: 'Step 5: Since rays actually meet, focus is REAL → f is POSITIVE (+).',
+                            highlight: 'focus' },
+                    ] :
+                    [
+                        { text: 'Step 1: Light rays from the object reach the concave lens.',
+                        highlight: 'object' },
+                        { text: 'Step 2: The parallel ray diverges after the lens.', highlight: 'ray-parallel' },
+                        { text: 'Step 3: The diverging rays NEVER actually meet.', highlight: 'rays' },
+                        { text: 'Step 4: Only their backward EXTENSIONS meet at a VIRTUAL focus.',
+                            highlight: 'extensions' },
+                        { text: 'Step 5: Since rays don\'t actually meet, focus is VIRTUAL → f is NEGATIVE (−).',
+                            highlight: 'focus' },
+                    ];
+
+                const stepIndex = Math.min(state.explanationStep, steps.length - 1);
+                const step = steps[stepIndex];
+
+                // Overlay box
+                const boxX = canvasWidth / 2 - 200;
+                const boxY = 20;
+                const boxW = 400;
+                const boxH = 55;
+                ctx.fillStyle = 'rgba(26,29,35,0.93)';
+                ctx.strokeStyle = 'rgba(255,200,60,0.8)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.roundRect(boxX, boxY, boxW, boxH, 12);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = '#ffd700';
+                ctx.font = 'bold 13px "Segoe UI", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(step.text, canvasWidth / 2, boxY + 22);
+                ctx.fillStyle = '#aaa';
+                ctx.font = '11px "Segoe UI", sans-serif';
+                ctx.fillText(`Step ${stepIndex + 1} of ${steps.length}  •  Click "Explain" to advance`,
+                    canvasWidth / 2, boxY + 42);
+                ctx.textAlign = 'start';
+            }
+
+            // ─────────────────────────────────────
+            // MAIN RENDER
+            // ─────────────────────────────────────
+            function render(timestamp) {
+                ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+
+                // Background
+                ctx.fillStyle = '#f5f3ef';
+                ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+
+                // Subtle grid
+                ctx.strokeStyle = 'rgba(0,0,0,0.04)';
+                ctx.lineWidth = 0.5;
+                const gridSpacing = scale * 5;
+                for (let x = gridSpacing; x < canvasWidth; x += gridSpacing) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, 0);
+                    ctx.lineTo(x, canvasHeight);
+                    ctx.stroke();
+                }
+                for (let y = gridSpacing; y < canvasHeight; y += gridSpacing) {
+                    ctx.beginPath();
+                    ctx.moveTo(0, y);
+                    ctx.lineTo(canvasWidth, y);
+                    ctx.stroke();
+                }
+
+                drawPrincipalAxis();
+                drawMeasurementMarkers();
+                drawFocusPoints();
+                drawRays();
+                drawParallelBeam();
+                drawLaserRay();
+                drawPhotons();
+                drawLens();
+                drawObject();
+                drawImage();
+                drawLensLabels();
+                drawExplanationOverlay();
+
+                // Hover tooltip for focus points
+                updateFocusHover();
+            }
+
+            function updateFocusHover() {
+                const mouseX = state.mouseX;
+                const mouseY = state.mouseY;
+                const fPrime = getFocusFprime();
+                const f = getFocusF();
+                const points = [fPrime, f];
+                let found = null;
+
+                points.forEach(pt => {
+                    const dist = Math.sqrt((mouseX - pt.x) ** 2 + (mouseY - pt.y) ** 2);
+                    if (dist < 18) found = pt;
+                });
+
+                state.hoveredFocus = found ? found.label : null;
+
+                if (found && state.explanationStep < 0) {
+                    const rect = wrapper.getBoundingClientRect();
+                    tooltip.style.left = (found.x + 20) + 'px';
+                    tooltip.style.top = (found.y - 40) + 'px';
+                    tooltip.classList.add('visible');
+                    if (state.lensType === 'convex') {
+                        tooltip.textContent = found.label === "F'" ?
+                            '✨ Real Focus — rays actually meet here' :
+                            'Focus Point F — on object side';
+                    } else {
+                        tooltip.textContent = '💫 Virtual Focus — only extensions meet here';
+                    }
+                } else {
+                    tooltip.classList.remove('visible');
+                }
+            }
+
+            // ─────────────────────────────────────
+            // ANIMATION LOOP
+            // ─────────────────────────────────────
+            let lastTime = 0;
+
+            function animate(timestamp) {
+                if (!lastTime) lastTime = timestamp;
+                let dt = (timestamp - lastTime) / 1000;
+                if (dt > 0.1) dt = 0.1; // Cap to avoid jumps
+                if (dt <= 0) dt = 0.016;
+                lastTime = timestamp;
+
+                // Smooth lens morph
+                const morphSpeed = 6;
+                if (Math.abs(state.lensMorph - state.targetLensMorph) > 0.001) {
+                    state.lensMorph += (state.targetLensMorph - state.lensMorph) * Math.min(morphSpeed * dt, 1);
+                    if (Math.abs(state.lensMorph - state.targetLensMorph) < 0.002) {
+                        state.lensMorph = state.targetLensMorph;
+                    }
+                    computeImage();
+                    updateInfoPanel();
+                }
+
+                // Update photons
+                updatePhotons(dt);
+
+                // Explanation timer
+                if (state.explanationStep >= 0) {
+                    state.explanationTimer += dt;
+                }
+
+                render(timestamp);
+                requestAnimationFrame(animate);
+            }
+
+            // ─────────────────────────────────────
+            // EVENT HANDLERS
+            // ─────────────────────────────────────
+            function onLensTypeChange() {
+                updateStateFromUI();
+                spawnPhotons();
+            }
+
+            function onSliderChange() {
+                updateStateFromUI();
+                spawnPhotons();
+            }
+
+            function onCheckboxChange() {
+                updateStateFromUI();
+                if (state.animatePhotons && state.photons.length === 0) spawnPhotons();
+            }
+
+            function onReset() {
+                lensTypeSelect.value = 'convex';
+                focalLengthSlider.value = 10;
+                objectDistanceSlider.value = 25;
+                lightSourceSelect.value = 'point';
+                showExtensionsCheck.checked = true;
+                showRaysCheck.checked = true;
+                showFocusCheck.checked = true;
+                animatePhotonsCheck.checked = true;
+                show2FCheck.checked = true;
+                state.explanationStep = -1;
+                state.explanationTimer = 0;
+                updateStateFromUI();
+                spawnPhotons();
+            }
+
+            function onStepExplain() {
+                const maxSteps = state.lensType === 'convex' ? 5 : 5;
+                if (state.explanationStep < 0 || state.explanationStep >= maxSteps - 1) {
+                    state.explanationStep = 0;
+                } else {
+                    state.explanationStep++;
+                }
+                state.explanationTimer = 0;
+                // Auto-advance after 4 seconds
+                clearTimeout(state._explainTimeout);
+                if (state.explanationStep < maxSteps - 1) {
+                    state._explainTimeout = setTimeout(() => {
+                        if (state.explanationStep < maxSteps - 1) {
+                            state.explanationStep++;
+                            state.explanationTimer = 0;
+                        }
+                    }, 4000);
+                } else {
+                    state._explainTimeout = setTimeout(() => {
+                        state.explanationStep = -1;
+                    }, 5000);
+                }
+            }
+
+            function onMouseMove(e) {
+                const rect = canvas.getBoundingClientRect();
+                state.mouseX = e.clientX - rect.left;
+                state.mouseY = e.clientY - rect.top;
+            }
+
+            function onMouseLeave() {
+                state.mouseX = -100;
+                state.mouseY = -100;
+                state.hoveredFocus = null;
+                tooltip.classList.remove('visible');
+            }
+
+            function onClickCanvas(e) {
+                const rect = canvas.getBoundingClientRect();
+                const cx = e.clientX - rect.left;
+                const cy = e.clientY - rect.top;
+                // Check if clicked on a focus point
+                const fPrime = getFocusFprime();
+                const f = getFocusF();
+                const points = [fPrime, f];
+                points.forEach(pt => {
+                    const dist = Math.sqrt((cx - pt.x) ** 2 + (cy - pt.y) ** 2);
+                    if (dist < 18) {
+                        // Show explanation
+                        state.explanationStep = 0;
+                        state.explanationTimer = 0;
+                        clearTimeout(state._explainTimeout);
+                        state._explainTimeout = setTimeout(() => {
+                            state.explanationStep = -1;
+                        }, 6000);
+                    }
+                });
+            }
+
+            // ─────────────────────────────────────
+            // INITIALIZATION
+            // ─────────────────────────────────────
+            function init() {
+                resizeCanvas();
+                updateStateFromUI();
+                spawnPhotons();
+
+                // Event listeners
+                lensTypeSelect.addEventListener('change', onLensTypeChange);
+                focalLengthSlider.addEventListener('input', onSliderChange);
+                objectDistanceSlider.addEventListener('input', onSliderChange);
+                lightSourceSelect.addEventListener('change', onSliderChange);
+                showExtensionsCheck.addEventListener('change', onCheckboxChange);
+                showRaysCheck.addEventListener('change', onCheckboxChange);
+                showFocusCheck.addEventListener('change', onCheckboxChange);
+                animatePhotonsCheck.addEventListener('change', onCheckboxChange);
+                show2FCheck.addEventListener('change', onCheckboxChange);
+                resetBtn.addEventListener('click', onReset);
+                stepBtn.addEventListener('click', onStepExplain);
+                canvas.addEventListener('mousemove', onMouseMove);
+                canvas.addEventListener('mouseleave', onMouseLeave);
+                canvas.addEventListener('click', onClickCanvas);
+                window.addEventListener('resize', () => {
+                    resizeCanvas();
+                    computeImage();
+                    updateInfoPanel();
+                });
+
+                // Start animation
+                requestAnimationFrame(animate);
+            }
+
+            // Polyfill roundRect if needed
+            if (!ctx.roundRect) {
+                ctx.roundRect = function(x, y, w, h, r) {
+                    if (typeof r === 'number') r = { tl: r, tr: r, br: r, bl: r };
+                    ctx.beginPath();
+                    ctx.moveTo(x + r.tl, y);
+                    ctx.lineTo(x + w - r.tr, y);
+                    ctx.quadraticCurveTo(x + w, y, x + w, y + r.tr);
+                    ctx.lineTo(x + w, y + h - r.br);
+                    ctx.quadraticCurveTo(x + w, y + h, x + w - r.br, y + h);
+                    ctx.lineTo(x + r.bl, y + h);
+                    ctx.quadraticCurveTo(x, y + h, x, y + h - r.bl);
+                    ctx.lineTo(x, y + r.tl);
+                    ctx.quadraticCurveTo(x, y, x + r.tl, y);
+                    ctx.closePath();
+                };
+            }
+
+            init();
+            console.log('🔬 Lens & Sign Convention Simulator ready!');
+            console.log('  - Toggle lens type to see convex vs concave behavior');
+            console.log('  - Adjust sliders to explore image formation');
+            console.log('  - Click focus points for explanations');
+            console.log('  - Try moving object inside focal length (convex → magnifying glass!)');
+            console.log('  - Watch animated photons travel along rays');
+        })();
+    </script>
+</body>
+</html>
